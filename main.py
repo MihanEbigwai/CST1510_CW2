@@ -41,6 +41,8 @@ from app_model.ui import (
     show_footer
 )
 
+from load_data import load_earthquakes
+
 import time
 from app_model.schema import create_security_tables
 from app_model.security import (
@@ -790,6 +792,15 @@ try:
     upgrade_user_table(conn)
 
     create_security_tables(conn)
+
+    # Initialise earthquake records if the table does not exist.
+    table = conn.execute("""
+    SELECT name FROM sqlite_master
+    WHERE type = 'table' AND name = 'records'
+    """).fetchone()
+
+    if table is None:
+        load_earthquakes(conn)
 
     if st.session_state["logged_in"]:
 
