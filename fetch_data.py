@@ -1,67 +1,141 @@
-"""
-fetch_data.py - Week 8: get data from an API and save it as DATA/raw.csv.
-
-Run it:  python fetch_data.py
-"""
+"""Retrieve and clean earthquake data from the USGS API."""
 
 from pathlib import Path
 import pandas as pd
 import requests
 
-URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"     
-PARAMS = {"format": "geojson", "minmagnitude": 2.5, "limit": 500}  
+
+URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
+
+PARAMS = {
+    "format": "geojson",
+    "minmagnitude": 2.5,
+    "limit": 500,
+    "orderby": "time"
+}
+
 RECORDS_KEY = "features"
 
-RENAME = {"properties_mag": "mag", "properties_place": "place", "properties_time": "time",
-          "properties_magType": "mag_type", "properties_sig": "significance", "properties_tsunami": "tsunami"}
-KEEP = ["time", "place", "mag", "mag_type", "significance", "depth_km", "tsunami"]
-MUST_HAVE = ["mag"]
+RENAME = {
+    "id": "event_id",
+    "properties_mag": "mag",
+    "properties_place": "place",
+    "properties_time": "time",
+    "properties_magType": "mag_type",
+    "properties_sig": "significance",
+    "properties_tsunami": "tsunami"
+}
+
+KEEP = [
+    "event_id",
+    "time",
+    "place",
+    "mag",
+    "mag_type",
+    "significance",
+    "depth_km",
+    "tsunami",
+    "latitude",
+    "longitude"
+]
+
+MUST_HAVE = ["event_id", "mag"]
 
 RAW_FILE = Path(__file__).parent / "DATA" / "raw.csv"
 
-# ---- The functions ----------------------------------------------------------
-
 
 def get_data(url, params):
-    """Ask the API for data. Returns the JSON reply, or None if something went wrong."""
+    """Retrieve earthquake data from the API."""
+
     try:
-        response = requests.get(url, params=params, timeout=15)
-        response.raise_for_status()          # turns 404, 500 ... into an error
+        response = requests.get(
+            url,
+            params=params,
+            timeout=15
+        )
+
+        response.raise_for_status()
+
         return response.json()
+
     except requests.RequestException as error:
-        print("Could not get the data:", error)
+        print("Could not retrieve data:", error)
         return None
 
 
 def make_table(data, records_key):
-    """Turn the JSON reply into a pandas table."""
+    """Convert nested JSON into a DataFrame."""
+
     records = data[records_key] if records_key else data
-    return pd.json_normalize(records, sep="_")      # nested {"a": {"b": 1}} becomes column a_b
+
+    return pd.json_normalize(records, sep="_")
 
 
 def tidy_data(df):
-    """Rename, keep and clean the columns."""
+    """Clean and organise earthquake data."""
+
+    if df.empty:
+        return pd.DataFrame(columns=KEEP)
+
     df = df.rename(columns=RENAME)
-    df["depth_km"] = df["geometry_coordinates"].apply(lambda coords: coords[2])
-    df["time"] = pd.to_datetime(df["time"], unit="ms").dt.strftime("%Y-%m-%d %H:%M:%S")
-    # Extra cleaning for your own data can go here (the earthquake example in Step 5 shows two lines).
+
+    # USGS coordinates are longitude, latitude and depth.
+    coordinates = df["geometry_coordinates"]
+
+    df["longitude"] = coordinates.str[0]
+    df["latitude"] = coordinates.str[1]
+    df["depth_km"] = coordinates.str[2]
+
+    # Convert timestamps from milliseconds to readable UTC dates.
+    df["time"] = pd.to_datetime(
+        df["time"],
+        unit="ms",
+        utc=True,
+        errors="coerce"
+    ).dt.strftime("%Y-%m-%d %H:%M:%S")
+
+    df["mag"] = pd.to_numeric(
+        df["mag"],
+        errors="coerce"
+    )
+
+    df["place"] = df["place"].fillna("Unknown location")
+
     df = df[KEEP]
+
     df = df.dropna(subset=MUST_HAVE)
-    return df
+
+    df = df.drop_duplicates(subset="event_id")
+
+    return df.reset_index(drop=True)
 
 
 def save_data(df, path):
-    """Save the table as a CSV file."""
+    """Save the cleaned dataset as a CSV file."""
+
     path.parent.mkdir(exist_ok=True)
+
     df.to_csv(path, index=False)
-    print(f"Saved {len(df)} rows to {path}")
+
+    print(f"Saved {len(df)} earthquake records to {path}")
 
 
 if __name__ == "__main__":
-    data = get_data(URL, PARAMS)
-    if data is not None:
-        table = make_table(data, RECORDS_KEY)
-        table = tidy_data(table)
-        print(table.head())
-        save_data(table, RAW_FILE)
 
+    data = get_data(URL, PARAMS)
+
+    if data is not None:
+
+        table = make_table(data, RECORDS_KEY)
+
+        table = tidy_data(table)
+
+        if not table.empty:
+
+            save_data(table, RAW_FILE)
+
+            print(table.head())
+
+        else:
+
+            print("No earthquake records were returned.")

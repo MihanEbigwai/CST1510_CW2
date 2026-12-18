@@ -1,10 +1,47 @@
+# Virtual environments
 .venv/
+venv/
+
+# Python cache
 __pycache__/
+*.pyc
+*.pyo
+
+# Jupyter Notebook
 .ipynb_checkpoints/
+
+# Testing and coverage
 .pytest_cache/
+.coverage
+htmlcov/
+
+# Operating system files
 .DS_Store
+Thumbs.db
+
+# Private configuration
 .env
-DATA/app.db
-DATA/users.txt
+.env.*
+!.env.example
 .streamlit/secrets.toml
+
+# Local databases and backups
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+*.bak
+
+# Legacy authentication data
+DATA/users.txt
+
+# Two-factor authentication recovery codes
+quakemaster_recovery_codes.txt
+
+# Temporary administrator setup
+make_admin.py
+
+# Practice exercises
 practice/

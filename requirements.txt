@@ -1,6 +1,13 @@
 requests
-pandas
+pandas>=2.1
 bcrypt
-streamlit
+streamlit>=1.40
 openai
 pytest
+plotly
+pydeck
+jinja2
+Pillow
+pyotp
+qrcode
+cryptography

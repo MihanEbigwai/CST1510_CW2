@@ -30,26 +30,26 @@ def make_records(tmp_path):
 
 def test_register_then_login(tmp_path):
     conn = make_db(tmp_path)
-    assert register_user(conn, "anna", "longenough1")[0] is True
-    assert login_user(conn, "anna", "longenough1")[0] is True
+    assert register_user(conn, "anna", "LongEnough1!!")[0] is True
+    assert login_user(conn, "anna", "LongEnough1!!")[0] is True
 
 
 def test_wrong_password_is_refused(tmp_path):
     conn = make_db(tmp_path)
-    register_user(conn, "anna", "longenough1")
+    register_user(conn, "anna", "LongEnough1!!")
     assert login_user(conn, "anna", "not-the-password")[0] is False
 
 
 def test_duplicate_username_is_refused(tmp_path):
     conn = make_db(tmp_path)
-    register_user(conn, "anna", "longenough1")
-    assert register_user(conn, "ANNA", "longenough1")[0] is False
+    register_user(conn, "anna", "LongEnough1!!")
+    assert register_user(conn, "ANNA", "LongEnough1!!")[0] is False
 
 
 def test_password_is_not_stored_as_plain_text(tmp_path):
     conn = make_db(tmp_path)
-    register_user(conn, "anna", "longenough1")
-    assert "longenough1" not in get_user(conn, "anna")[2]
+    register_user(conn, "anna", "LongEnough1!!")
+    assert "LongEnough1!" not in get_user(conn, "anna")[2]
 
 
 # ---- data ----------------------------------------------------------------------
@@ -114,3 +114,80 @@ def test_ask_ai_sends_the_question_and_returns_the_answer():
 
 def test_ask_ai_without_a_key_does_not_crash():
     assert "No API key" in ask_ai("hi", pd.DataFrame({"x": [1]}))
+
+def test_weak_password_is_rejected(tmp_path):
+    conn = make_db(tmp_path)
+
+    assert register_user(
+        conn, "anna", "weak"
+    )[0] is False
+
+
+def test_account_lockout(tmp_path):
+    conn = make_db(tmp_path)
+
+    register_user(conn, "anna", "LongEnough1!")
+
+    for _ in range(5):
+        login_user(conn, "anna", "wrongpassword")
+
+    # Even the correct password is temporarily rejected.
+    assert login_user(
+        conn, "anna", "LongEnough1!"
+    )[0] is False
+
+
+def test_change_password(tmp_path):
+    from app_model.users import change_password
+
+    conn = make_db(tmp_path)
+
+    register_user(conn, "anna", "LongEnough1!")
+
+    assert change_password(
+        conn,
+        "anna",
+        "LongEnough1!",
+        "NewPassword2!"
+    )[0] is True
+
+    assert login_user(
+        conn, "anna", "LongEnough1!"
+    )[0] is False
+
+    assert login_user(
+        conn, "anna", "NewPassword2!"
+    )[0] is True
+
+
+def test_wrong_current_password(tmp_path):
+    from app_model.users import change_password
+
+    conn = make_db(tmp_path)
+
+    register_user(conn, "anna", "LongEnough1!")
+
+    assert change_password(
+        conn,
+        "anna",
+        "wrongpassword",
+        "NewPassword2!"
+    )[0] is False
+
+
+def test_lockout_persists(tmp_path):
+    conn = make_db(tmp_path)
+
+    register_user(conn, "anna", "LongEnough1!")
+
+    for _ in range(5):
+        login_user(conn, "anna", "wrongpassword")
+
+    conn.close()
+
+    # Simulate closing and reopening the application.
+    conn = make_db(tmp_path)
+
+    assert login_user(
+        conn, "anna", "LongEnough1!"
+    )[0] is False
