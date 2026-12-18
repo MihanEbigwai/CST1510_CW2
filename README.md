@@ -719,6 +719,9 @@ Potential improvements include:
 - Cryptography:
   https://cryptography.io/
 
+- Deployement Link:
+  https://quakemaster.streamlit.app/
+
 ## 16. Author
 
 **Joe-Ebigwai Oronmihan David**
